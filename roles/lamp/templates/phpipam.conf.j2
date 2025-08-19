@@ -1,0 +1,11 @@
+# Apache vhost for phpIPAM (Ubuntu)
+<VirtualHost *:80>
+    ServerAdmin admin@example.com
+    DocumentRoot /var/www/html/phpipam
+    <Directory /var/www/html/phpipam>
+        AllowOverride All
+        Require all granted
+    </Directory>
+    ErrorLog ${APACHE_LOG_DIR}/phpipam_error.log
+    CustomLog ${APACHE_LOG_DIR}/phpipam_access.log combined
+</VirtualHost>

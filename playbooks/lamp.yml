@@ -1,0 +1,8 @@
+- name: Deploy LAMP stack with phpIPAM (Ubuntu)
+  hosts: ubuntu
+  become: yes
+  vars:
+    db_root_password: "{{ db_root_password | default('ChangeMe!', true) }}"
+    phpipam_version: "master"  # tag or branch from upstream repo
+  roles:
+    - lamp

@@ -1,0 +1,93 @@
+# LAMP + phpIPAM deployment for Ubuntu
+# 1) Packages
+- name: Ensure base packages are present
+  ansible.builtin.apt:
+    name:
+      - git
+      - apache2
+      - mariadb-server
+      - php
+      - php-mysql
+      - libapache2-mod-php
+      - php-gd
+      - php-xml
+      - php-curl
+      - php-zip
+      - python3-pymysql
+    state: present
+    update_cache: true
+
+- name: Enable Apache rewrite module (idempotent)
+  ansible.builtin.command: a2enmod rewrite
+  args:
+    creates: /etc/apache2/mods-enabled/rewrite.load
+  notify: Reload apache
+
+- name: Ensure services started and enabled
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - apache2
+    - mariadb
+
+# 2) Secure MariaDB root (socket login, then set password)
+- name: Set MariaDB root password (via unix socket, first time)
+  community.mysql.mysql_user:
+    name: root
+    host: localhost
+    password: "{{ db_root_password }}"
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+    check_implicit_admin: true
+    state: present
+
+# 3) Deploy phpIPAM
+- name: Checkout phpIPAM
+  ansible.builtin.git:
+    repo: "https://github.com/phpipam/phpipam.git"
+    dest: /var/www/html/phpipam
+    version: "{{ phpipam_version }}"
+    force: yes
+
+- name: Set ownership for web files
+  ansible.builtin.file:
+    path: /var/www/html/phpipam
+    owner: www-data
+    group: www-data
+    recurse: true
+
+# 4) Configure Apache vhost
+- name: Deploy Apache vhost for phpIPAM
+  ansible.builtin.template:
+    src: phpipam.conf.j2
+    dest: /etc/apache2/sites-available/phpipam.conf
+  notify: Reload apache
+
+- name: Enable phpIPAM site
+  ansible.builtin.command: a2ensite phpipam.conf
+  args:
+    creates: /etc/apache2/sites-enabled/phpipam.conf
+  notify: Reload apache
+
+- name: Disable default site (optional)
+  ansible.builtin.command: a2dissite 000-default.conf
+  args:
+    removes: /etc/apache2/sites-enabled/000-default.conf
+  notify: Reload apache
+
+# 5) Create DB + import schema
+- name: Ensure phpIPAM database exists
+  community.mysql.mysql_db:
+    name: phpipam
+    state: present
+    login_user: root
+    login_password: "{{ db_root_password }}"
+
+- name: Import phpIPAM schema
+  community.mysql.mysql_db:
+    name: phpipAM
+    state: import
+    target: /var/www/html/phpipam/db/SCHEMA.sql
+    login_user: root
+    login_password: "{{ db_root_password }}"

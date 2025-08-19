@@ -1,0 +1,13 @@
+name: LAMP Deploy (Self-Hosted)
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install collections
+        run: ansible-galaxy collection install -r collections/requirements.yml
+      - name: Deploy to lab Ubuntu host
+        run: ansible-playbook -i inventories/prod/hosts.yml playbooks/lamp.yml -e db_root_password=${{ secrets.DB_ROOT_PASSWORD || 'ChangeMe!' }}
